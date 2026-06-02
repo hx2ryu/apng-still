@@ -1,0 +1,44 @@
+{
+  "name": "apng-still",
+  "version": "0.1.0",
+  "description": "Convert APNG images into static PNGs from local files or S3 object storage.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "apng-still": "./dist/cli/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx src/cli/index.ts",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.830.0",
+    "commander": "^14.0.0",
+    "fast-glob": "^3.3.3",
+    "minimatch": "^10.0.1",
+    "p-limit": "^6.2.0",
+    "sharp": "^0.34.2",
+    "upng-js": "^2.1.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^22.15.31",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.3"
+  }
+}
