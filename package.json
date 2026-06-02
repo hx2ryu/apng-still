@@ -4,6 +4,15 @@
   "description": "Convert animated PNG/WebP images into static images from local files or S3 object storage.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hx2ryu/anim-still.git"
+  },
+  "homepage": "https://github.com/hx2ryu/anim-still#readme",
+  "bugs": {
+    "url": "https://github.com/hx2ryu/anim-still/issues"
+  },
+  "keywords": ["apng", "webp", "animated-webp", "png", "image", "s3", "cli"],
   "bin": {
     "anim-still": "./dist/cli/index.js",
     "apng-still": "./dist/cli/index.js"
