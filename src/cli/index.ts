@@ -3,7 +3,7 @@ import { stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Command, InvalidArgumentError } from "commander";
-import { classifyPng } from "../core/classify.js";
+import { classifyImage, isAnimatedClassification } from "../core/classify.js";
 import { decodeFrames } from "../core/frames.js";
 import { computeAllFrameMetrics } from "../core/metrics.js";
 import { type FrameSelect, selectFrameIndex } from "../core/select.js";
@@ -27,8 +27,10 @@ interface SourceLocation extends ParsedLocation {
 const program = new Command();
 
 program
-  .name("apng-still")
-  .description("Convert APNG images into static PNGs from local files or S3 object storage.")
+  .name("anim-still")
+  .description(
+    "Convert animated PNG/WebP images into static images from local files or S3 object storage.",
+  )
   .version("0.1.0");
 
 program
@@ -36,7 +38,7 @@ program
   .description("Batch-convert a source prefix or local path to a destination prefix or directory.")
   .requiredOption("--source <uri>", "source local path, file:// URI, or s3://bucket/prefix")
   .requiredOption("--dest <uri>", "destination local path, file:// URI, or s3://bucket/prefix")
-  .option("--strategy <strip|frame>", "conversion strategy", parseStrategy, "strip")
+  .option("--strategy <auto|strip|frame>", "conversion strategy", parseStrategy, "auto")
   .option(
     "--frame-select <selector>",
     "frame selector for --strategy frame",
@@ -94,27 +96,27 @@ program
 
 program
   .command("inspect")
-  .description("Inspect one APNG/PNG and print frame metrics and selector outcomes.")
+  .description("Inspect one PNG/WebP and print frame metrics and selector outcomes.")
   .argument("<uri>", "local path, file:// URI, or s3://bucket/key")
   .option("--alpha-threshold <int>", "coverage alpha threshold", parseInteger, 16)
   .action(async (uri, options) => {
     const location = parseLocation(uri);
     const input = await location.backend.get(location.ref);
-    const classification = classifyPng(input);
+    const classification = classifyImage(input);
 
-    if (classification === "png") {
-      console.log("classification: png");
+    if (!isAnimatedClassification(classification)) {
+      console.log(`classification: ${classification}`);
       console.log("frames: 1");
       return;
     }
 
-    const frames = decodeFrames(input);
+    const frames = await decodeFrames(input, classification);
     const metrics = computeAllFrameMetrics(frames, {
       alphaThreshold: options.alphaThreshold,
     });
     const totalDuration = frames.reduce((total, frame) => total + frame.delayMs, 0);
 
-    console.log("classification: apng");
+    console.log(`classification: ${classification}`);
     console.log(`dimensions: ${frames[0]!.width}x${frames[0]!.height}`);
     console.log(`frames: ${frames.length}`);
     console.log(`totalDurationMs: ${totalDuration}`);
@@ -254,12 +256,12 @@ function prefixesOverlap(left: string, right: string): boolean {
   return normalizedLeft.startsWith(normalizedRight) || normalizedRight.startsWith(normalizedLeft);
 }
 
-function parseStrategy(value: string): "strip" | "frame" {
-  if (value === "strip" || value === "frame") {
+function parseStrategy(value: string): "auto" | "strip" | "frame" {
+  if (value === "auto" || value === "strip" || value === "frame") {
     return value;
   }
 
-  throw new InvalidArgumentError("strategy must be strip or frame");
+  throw new InvalidArgumentError("strategy must be auto, strip, or frame");
 }
 
 function parseFrameSelect(value: string): FrameSelect {

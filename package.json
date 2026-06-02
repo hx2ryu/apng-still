@@ -1,10 +1,11 @@
 {
-  "name": "apng-still",
+  "name": "anim-still",
   "version": "0.1.0",
-  "description": "Convert APNG images into static PNGs from local files or S3 object storage.",
+  "description": "Convert animated PNG/WebP images into static images from local files or S3 object storage.",
   "type": "module",
   "license": "MIT",
   "bin": {
+    "anim-still": "./dist/cli/index.js",
     "apng-still": "./dist/cli/index.js"
   },
   "exports": {

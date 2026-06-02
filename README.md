@@ -1,18 +1,21 @@
-# apng-still
+# anim-still
 
-`apng-still` converts animated PNG files into static PNG images. It works as a
-CLI for local files/directories and S3 prefixes, and as an importable TypeScript
-library.
+`anim-still` converts animated PNG and WebP images into static images. It works
+as a CLI for local files/directories and S3 prefixes, and as an importable
+TypeScript library.
 
-The default conversion is lossless chunk stripping: APNG animation chunks are
-removed and the PNG default image is preserved without decoding. When a specific
-animation frame is needed, the frame strategy decodes and composites all frames
-before measuring or selecting a frame.
+APNG has a fast lossless path: animation chunks are stripped and the PNG default
+image is preserved without decoding. Animated WebP does not have an equivalent
+safe strip path, so it is decoded, composited, frame-selected, and re-encoded as
+static WebP.
+
+The legacy `apng-still` binary name is kept as an alias for early users, but the
+package and primary CLI are now `anim-still`.
 
 ## Install
 
 ```sh
-pnpm add apng-still
+pnpm add anim-still
 ```
 
 For CLI use from this repository:
@@ -28,19 +31,19 @@ node dist/cli/index.js --help
 Convert a local directory:
 
 ```sh
-apng-still convert --source ./images --dest ./static
+anim-still convert --source ./images --dest ./static
 ```
 
 Convert an S3 prefix:
 
 ```sh
-apng-still convert --source s3://my-bucket/source/ --dest s3://my-bucket/static/
+anim-still convert --source s3://my-bucket/source/ --dest s3://my-bucket/static/
 ```
 
 Pick the last composited frame and annotate output names with `.f<index>`:
 
 ```sh
-apng-still convert \
+anim-still convert \
   --source ./images \
   --dest ./static \
   --strategy frame \
@@ -50,14 +53,14 @@ apng-still convert \
 Inspect one file:
 
 ```sh
-apng-still inspect ./images/sticker.png
+anim-still inspect ./images/sticker.webp
 ```
 
 ### `convert` flags
 
 - `--source <uri>`: local path, `file://`, or `s3://bucket/prefix`
 - `--dest <uri>`: local path, `file://`, or `s3://bucket/prefix`
-- `--strategy <strip|frame>`: default `strip`
+- `--strategy <auto|strip|frame>`: default `auto`
 - `--frame-select <selector>`: default `auto`
 - `--alpha-threshold <0-255>`: default `16`
 - `--concurrency <int>`: default `16`
@@ -73,14 +76,16 @@ apng-still inspect ./images/sticker.png
 - `--log-level <silent|info|debug>`: default `info`
 
 Default naming preserves the source-relative key, normalizes the extension to
-`.png`, and inserts `{frameSuffix}` before the extension in frame mode.
+the output format, and inserts `{frameSuffix}` before the extension in frame
+mode.
 
 ## Strategies
 
-- `strip`: removes `acTL`, `fcTL`, and `fdAT` chunks. It never uses an image
-  decoder and keeps all other PNG chunks as-is.
-- `frame`: decodes APNG frames with `upng-js`, uses fully composited RGBA frames,
-  selects one frame, then re-encodes it with `sharp`.
+- `auto`: APNG uses `strip`; animated WebP uses `frame`
+- `strip`: removes APNG `acTL`, `fcTL`, and `fdAT` chunks without decoding;
+  unsupported for WebP
+- `frame`: decodes animation frames, composites them, selects one frame, then
+  re-encodes it as PNG or WebP based on the input format
 
 Frame selectors:
 
@@ -93,29 +98,31 @@ Frame selectors:
 - `max-entropy`: highest 8-bit luma Shannon entropy over visible pixels
 - `index:<n>`: explicit index; negative values count from the end
 
-APNG frames can be partial sub-rectangles. `apng-still` always composites frames
+Animation frames can be partial sub-rectangles. `anim-still` composites frames
 before calculating coverage, entropy, or frame-selection heuristics.
 
 ## Library
 
 ```ts
-import { flatten, selectFrameIndex, stripToStaticPng } from "apng-still";
+import { flatten, selectFrameIndex, stripToStaticPng } from "anim-still";
 
-const stripped = stripToStaticPng(inputBytes);
+const strippedApng = stripToStaticPng(apngBytes);
 
 const result = await flatten(inputBytes, {
-  strategy: "frame",
+  strategy: "auto",
   frameSelect: "last"
 });
 
-console.log(result.frameIndex, result.output);
+console.log(result.format, result.frameIndex, result.output);
 ```
 
 Public exports include:
 
+- `classifyImage`, `classifyImagePrefix`
 - `classifyPng`, `classifyPngPrefix`
+- `classifyWebp`, `classifyWebpPrefix`
 - `stripToStaticPng`
-- `decodeFrames`
+- `decodeFrames`, `decodeApngFrames`, `decodeWebpFrames`
 - `computeFrameMetrics`, `computeAllFrameMetrics`
 - `selectFrameIndex`
 - `flatten`
@@ -126,13 +133,14 @@ Public exports include:
 S3 credentials and region come from the standard AWS provider chain. The tool
 does not prompt for, log, or persist secrets.
 
-Outputs are written as new objects with `ContentType: image/png`. Source objects
-are never modified, overwritten, or deleted. With `--overwrite skip`, existing
-destination objects are skipped so runs can be resumed.
+Outputs are written as new objects with `ContentType: image/png` or
+`ContentType: image/webp`. Source objects are never modified, overwritten, or
+deleted. With `--overwrite skip`, existing destination objects are skipped so
+runs can be resumed.
 
 For `--classify-mode range`, S3 classification reads only the leading bytes first
-and avoids full downloads for ordinary PNGs whenever the first `IDAT` chunk is
-seen before `acTL`.
+and avoids full downloads for ordinary PNG/WebP files whenever the format can be
+classified from the prefix.
 
 ## Development
 
@@ -146,6 +154,6 @@ pnpm build
 
 ## Contributing
 
-Keep runtime dependencies small and justify new ones. Core PNG/APNG byte logic
-must stay covered by tests, and the `strip` path must remain independent of image
-decoding libraries.
+Keep runtime dependencies small and justify new ones. Core content
+classification and animation compositing must stay covered by tests, and the
+APNG `strip` path must remain independent of image decoding libraries.

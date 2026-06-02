@@ -1,13 +1,15 @@
-import type { FlattenStrategy } from "../core/flatten.js";
+import type { ImageClassification, OutputImageFormat } from "../core/classify.js";
+import type { AppliedFlattenStrategy } from "../core/flatten.js";
 
-export type ReportClassification = "apng" | "png" | "non-png" | "unknown";
+export type ReportClassification = ImageClassification | "non-image" | "unknown";
 export type ReportAction = "converted" | "planned" | "skipped" | "failed";
 
 export interface ObjectReport {
   sourceKey: string;
   classified: ReportClassification;
   action: ReportAction;
-  strategy?: FlattenStrategy;
+  strategy?: AppliedFlattenStrategy;
+  format?: OutputImageFormat;
   frameIndex?: number;
   destKey?: string;
   bytesIn: number;
@@ -23,7 +25,10 @@ export interface RunSummary {
   failed: number;
   apng: number;
   png: number;
+  animatedWebp: number;
+  webp: number;
   nonPng: number;
+  nonImage: number;
   elapsedMs: number;
 }
 
@@ -48,7 +53,10 @@ export function buildRunReport(startedAt: Date, objects: readonly ObjectReport[]
       failed: objects.filter((object) => object.action === "failed").length,
       apng: objects.filter((object) => object.classified === "apng").length,
       png: objects.filter((object) => object.classified === "png").length,
-      nonPng: objects.filter((object) => object.classified === "non-png").length,
+      animatedWebp: objects.filter((object) => object.classified === "animated-webp").length,
+      webp: objects.filter((object) => object.classified === "webp").length,
+      nonPng: objects.filter((object) => object.classified === "non-image").length,
+      nonImage: objects.filter((object) => object.classified === "non-image").length,
       elapsedMs: finishedAt.getTime() - startedAt.getTime(),
     },
     objects: [...objects],

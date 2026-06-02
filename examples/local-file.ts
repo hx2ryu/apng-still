@@ -2,19 +2,21 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { flatten } from "../src/index.js";
 
-const [, , inputPath, outputPath = "example-output.png"] = process.argv;
+const [, , inputPath, outputPath = "example-output"] = process.argv;
 
 if (!inputPath) {
-  console.error("Usage: tsx examples/local-file.ts <input-apng> [output-png]");
+  console.error("Usage: tsx examples/local-file.ts <input-animation> [output-path]");
   process.exit(1);
 }
 
 const input = await readFile(inputPath);
 const result = await flatten(input, {
-  strategy: "strip",
+  strategy: "auto",
 });
 
-await mkdir(path.dirname(path.resolve(outputPath)), { recursive: true });
-await writeFile(outputPath, result.output);
+const finalOutputPath = path.extname(outputPath) ? outputPath : `${outputPath}${result.extension}`;
 
-console.log(`Wrote ${outputPath} (${result.bytesOut} bytes)`);
+await mkdir(path.dirname(path.resolve(finalOutputPath)), { recursive: true });
+await writeFile(finalOutputPath, result.output);
+
+console.log(`Wrote ${finalOutputPath} (${result.bytesOut} bytes)`);

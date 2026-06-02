@@ -1,5 +1,7 @@
 import UPNG from "upng-js";
+import type { AnimatedImageClassification } from "./classify.js";
 import { toExactArrayBuffer } from "./png.js";
+import { decodeWebpFrames } from "./webp.js";
 
 interface UpngFrame {
   delay?: number;
@@ -19,7 +21,7 @@ export interface DecodedFrame {
   delayMs: number;
 }
 
-export function decodeFrames(input: Uint8Array): DecodedFrame[] {
+export function decodeApngFrames(input: Uint8Array): DecodedFrame[] {
   const decoded = UPNG.decode(toExactArrayBuffer(input)) as UpngDecoded;
   const rgbaFrames = UPNG.toRGBA8(decoded) as Array<ArrayBuffer | Uint8Array>;
 
@@ -35,4 +37,11 @@ export function decodeFrames(input: Uint8Array): DecodedFrame[] {
       delayMs,
     };
   });
+}
+
+export async function decodeFrames(
+  input: Uint8Array,
+  classification: AnimatedImageClassification = "apng",
+): Promise<DecodedFrame[]> {
+  return classification === "animated-webp" ? decodeWebpFrames(input) : decodeApngFrames(input);
 }

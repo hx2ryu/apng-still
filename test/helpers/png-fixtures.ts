@@ -1,4 +1,5 @@
 import { deflateSync } from "node:zlib";
+import sharp from "sharp";
 
 const PNG_SIGNATURE = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -57,6 +58,73 @@ export function createApngWithActlImmediatelyBeforeIdat(): Uint8Array {
     chunk("IDAT", zlibImageData(width, height, pixels)),
     chunk("IEND", new Uint8Array()),
   ]);
+}
+
+export async function createStaticWebpFixture(): Promise<FixtureImage> {
+  const width = 2;
+  const height = 1;
+  const rgba = Uint8Array.from([255, 0, 0, 255, 0, 255, 0, 255]);
+  const bytes = await sharp(Buffer.from(rgba), {
+    raw: {
+      width,
+      height,
+      channels: 4,
+    },
+  })
+    .webp({ lossless: true })
+    .toBuffer();
+
+  return {
+    bytes,
+    width,
+    height,
+  };
+}
+
+export async function createAnimatedWebpFixture(): Promise<FixtureImage> {
+  const width = 3;
+  const height = 2;
+  const frame0 = new Uint8Array(width * height * 4);
+  const frame1 = new Uint8Array(width * height * 4);
+
+  frame0.set([255, 0, 0, 255], 0);
+  frame1.set([0, 0, 255, 255], (width + 2) * 4);
+
+  const frame0Png = await sharp(Buffer.from(frame0), {
+    raw: {
+      width,
+      height,
+      channels: 4,
+    },
+  })
+    .png()
+    .toBuffer();
+  const frame1Png = await sharp(Buffer.from(frame1), {
+    raw: {
+      width,
+      height,
+      channels: 4,
+    },
+  })
+    .png()
+    .toBuffer();
+  const bytes = await sharp([frame0Png, frame1Png], {
+    join: {
+      animated: true,
+    },
+  })
+    .webp({
+      lossless: true,
+      delay: [100, 300],
+      loop: 0,
+    })
+    .toBuffer();
+
+  return {
+    bytes,
+    width,
+    height,
+  };
 }
 
 export function listChunkTypes(input: Uint8Array): string[] {

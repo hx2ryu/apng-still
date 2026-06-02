@@ -6,7 +6,12 @@ import type {
   PutObjectOptions,
   StorageBackend,
 } from "../src/storage/port.js";
-import { createPartialFrameApngFixture, createPngFixture } from "./helpers/png-fixtures.js";
+import {
+  createAnimatedWebpFixture,
+  createPartialFrameApngFixture,
+  createPngFixture,
+  createStaticWebpFixture,
+} from "./helpers/png-fixtures.js";
 
 class InMemoryStorageBackend implements StorageBackend {
   readonly objects = new Map<string, Uint8Array>();
@@ -144,5 +149,33 @@ describe("runPipeline", () => {
 
     expect(report.objects[0]!.frameIndex).toBe(1);
     expect(storage.objects.has("dest/nested/animated.f1.png")).toBe(true);
+  });
+
+  it("converts animated WebP to static WebP with the correct content type", async () => {
+    const animatedWebp = (await createAnimatedWebpFixture()).bytes;
+    const staticWebp = (await createStaticWebpFixture()).bytes;
+    const storage = new InMemoryStorageBackend({
+      "src/animated.webp": animatedWebp,
+      "src/static.webp": staticWebp,
+    });
+
+    const report = await runPipeline({
+      sourceBackend: storage,
+      destBackend: storage,
+      source: { key: "src/" },
+      dest: { key: "dest/" },
+      strategy: "auto",
+      frameSelect: "last",
+    });
+
+    expect(report.summary.converted).toBe(1);
+    expect(report.summary.skipped).toBe(1);
+    expect(report.summary.animatedWebp).toBe(1);
+    expect(report.summary.webp).toBe(1);
+    expect(report.objects.find((object) => object.classified === "animated-webp")?.format).toBe(
+      "webp",
+    );
+    expect(storage.objects.has("dest/animated.f1.webp")).toBe(true);
+    expect(storage.puts[0]!.options.contentType).toBe("image/webp");
   });
 });

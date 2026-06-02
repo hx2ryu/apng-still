@@ -1,9 +1,11 @@
 import path from "node:path";
-import type { FlattenStrategy } from "../core/flatten.js";
+import { type OutputImageFormat, extensionForFormat } from "../core/classify.js";
+import type { AppliedFlattenStrategy } from "../core/flatten.js";
 
 export interface BuildOutputKeyOptions {
   relativeKey: string;
-  strategy: FlattenStrategy;
+  strategy: AppliedFlattenStrategy;
+  outputFormat: OutputImageFormat;
   frameIndex?: number;
   annotateFrame?: boolean;
   nameTemplate?: string;
@@ -18,7 +20,8 @@ export function buildOutputKey(options: BuildOutputKeyOptions): string {
   const frameSuffix =
     options.strategy === "frame" && options.annotateFrame !== false && frame ? `.f${frame}` : "";
 
-  const template = options.nameTemplate ?? "{dir}{name}{frameSuffix}.png";
+  const template =
+    options.nameTemplate ?? `{dir}{name}{frameSuffix}${extensionForFormat(options.outputFormat)}`;
 
   return normalizeKey(
     template
